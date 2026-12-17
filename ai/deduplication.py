@@ -6,8 +6,8 @@ from requests import RequestException
 
 from db.connect import SessionLocal
 from db.models import Article
-from llm import ask_json
-from retrieval import find_duplicates
+from ai.llm import ask_json
+from ai.retrieval import find_duplicates
 
 
 class Verdict(BaseModel):

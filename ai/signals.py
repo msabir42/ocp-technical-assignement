@@ -5,8 +5,8 @@ from sqlalchemy import select
 
 from db.connect import SessionLocal
 from db.models import Article, Insight, Priority
-from deduplication import review_duplicates
-from llm import ask_json
+from ai.deduplication import review_duplicates
+from ai.llm import ask_json
 
 
 class Signal(BaseModel):

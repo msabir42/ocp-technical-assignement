@@ -3,12 +3,12 @@ import argparse
 
 from requests import RequestException
 
-from classification import classify_articles
+from ai.classification import classify_articles
 from db.connect import Base, engine, ensure_topic_columns
 from db.topics import seed_topics
-from embed import backfill_embeddings
-from services import ingest_articles
-from signals import generate_signals
+from ai.embed import backfill_embeddings
+from data.services import ingest_articles
+from ai.signals import generate_signals
 
 
 def run_pipeline(articles_per_feed=None):

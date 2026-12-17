@@ -7,7 +7,7 @@ from sqlalchemy import select, update
 from db.connect import SessionLocal, engine, ensure_topic_columns
 from db.models import Article, Topic
 from db.topics import seed_topics
-from embed import embed_query
+from ai.embed import embed_query
 
 
 def topic_scores(embeddings, topics):

@@ -8,7 +8,7 @@ from sqlalchemy import create_engine
 import main
 from db.connect import Base, SessionLocal, engine
 from db.models import Article, Priority
-from signals import generate_signals
+from ai.signals import generate_signals
 
 
 class SignalTest(unittest.TestCase):
@@ -26,8 +26,8 @@ class SignalTest(unittest.TestCase):
                 source_id=1, embedding=np.ones(384, dtype=np.float32).tobytes(),
             ))
 
-    @patch("deduplication.ask_json")
-    @patch("signals.ask_json")
+    @patch("ai.deduplication.ask_json")
+    @patch("ai.signals.ask_json")
     def test_review_and_save(self, extract, review):
         self.add_article("first")
         self.add_article("second")
@@ -51,16 +51,16 @@ class SignalTest(unittest.TestCase):
         self.assertEqual(sorted(map(len, sources)), [1, 2])
         self.assertEqual(main.list_signals(Priority.LOW), [])
 
-    @patch("signals.ask_json", return_value='{"signal": null}')
+    @patch("ai.signals.ask_json", return_value='{"signal": null}')
     def test_no_signal(self, extract):
         self.add_article("no-news")
         self.assertEqual(generate_signals(), 0)
         self.assertEqual(main.list_signals(), [])
 
-    @patch("signals.review_duplicates")
-    @patch("signals.extract_signal")
+    @patch("ai.signals.review_duplicates")
+    @patch("ai.signals.extract_signal")
     def test_confirmed_duplicate_chain_keeps_all_sources(self, extract, review):
-        from signals import Signal
+        from ai.signals import Signal
 
         for name in ("original", "local-report", "wire-copy", "regional-report"):
             self.add_article(name)

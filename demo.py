@@ -20,12 +20,12 @@ def run_live(port, articles_per_feed):
     with TemporaryDirectory(prefix="marketswell-live-") as folder:
         os.environ["MARKETSWELL_DB"] = str(Path(folder) / "demo.sqlite3")
 
-        from classification import classify_articles
+        from ai.classification import classify_articles
         from db.connect import Base, engine
-        from embed import backfill_embeddings
+        from ai.embed import backfill_embeddings
         from main import app
-        from services import ingest_articles
-        from signals import generate_signals
+        from data.services import ingest_articles
+        from ai.signals import generate_signals
 
         Base.metadata.create_all(engine)
         print("Fetching current articles from the configured feeds...", flush=True)

@@ -3,7 +3,7 @@ from sqlalchemy import select
 
 from db.connect import SessionLocal
 from db.models import Article
-from embed import embed_query
+from ai.embed import embed_query
 
 
 def cosine_similarity(a, b):

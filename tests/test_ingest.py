@@ -7,7 +7,7 @@ from sqlalchemy import create_engine, select
 
 from db.connect import Base, SessionLocal, engine
 from db.models import Article
-from services import ingest_articles
+from data.services import ingest_articles
 
 
 class IngestTest(unittest.TestCase):
@@ -27,7 +27,7 @@ class IngestTest(unittest.TestCase):
             "body": "<p>Inventories rose.</p>",
             "published_at": datetime(2026, 12, 1, 15, tzinfo=timezone(timedelta(hours=2))),
         }
-        with patch("services.sources", sources), patch("services.collect_articles", side_effect=[
+        with patch("data.services.sources", sources), patch("data.services.collect_articles", side_effect=[
             Timeout("timed out"), [article, {"title": "Missing link"}],
             Timeout("timed out"), [dict(article, url="https://example.org/gas")],
         ]):

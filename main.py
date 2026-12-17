@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, field_serializer
-from signals import Signal
+from ai.signals import Signal
 
 from db.connect import Base, SessionLocal, engine, ensure_topic_columns
 from db.crud import articles, sources
@@ -15,8 +15,8 @@ from db.models import Article, Insight, Priority, SourceType, Topic
 from db.topics import seed_topics
 from sqlalchemy.orm import selectinload
 from pipeline import run_pipeline
-from services import ingest_articles
-from dashboard import setup_dashboard
+from data.services import ingest_articles
+from web.dashboard import setup_dashboard
 
 
 def startup_pipeline():

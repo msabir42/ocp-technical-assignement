@@ -10,7 +10,7 @@ from sqlalchemy.orm import joinedload, defer
 
 from db.connect import SessionLocal
 from db.models import Article
-from retrieval import retrieve_articles
+from ai.retrieval import retrieve_articles
 
 ROOT = Path(__file__).parent
 templates = Jinja2Templates(directory=ROOT / "templates")

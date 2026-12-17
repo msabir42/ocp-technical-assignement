@@ -62,7 +62,29 @@ flowchart LR
 
 Signals are sorted by priority, then by topic score. High means immediate disruption or major price risk, medium a developing risk, and low a routine update.
 
-The full design is in [docs/system-design.html](docs/system-design.html).
+## Project structure
+
+```
+main.py        FastAPI app and REST API
+pipeline.py    runs the five steps in order
+demo.py        saved sample or live demo
+mock_demo.py   duplicate grouping with made-up articles
+ai/            embeddings, topic filter, duplicate review, signal extraction
+data/          news feeds, text cleaning and saving
+db/            database models and topics
+web/           dashboard page, styles and script
+demo/          saved sample database
+tests/         automated tests
+```
+
+## Stack
+
+| Part | Tools |
+| --- | --- |
+| Frontend | HTML rendered with Jinja2, CSS, plain JavaScript |
+| Backend | Python, FastAPI, Uvicorn, SQLAlchemy, SQLite |
+| Collection | Requests, feedparser, Beautiful Soup |
+| AI | FastEmbed with multilingual MiniLM (local), a DeepSeek model through an OpenAI-compatible API, Pydantic, NumPy |
 
 ## Technical choices
 

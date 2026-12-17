@@ -13,7 +13,7 @@ from sqlalchemy import create_engine
 import main
 from db.connect import Base, SessionLocal, engine
 from db.models import Article, Source, SourceType
-from signals import generate_signals
+from ai.signals import generate_signals
 
 
 def ask_codex(prompt, data):
@@ -69,7 +69,7 @@ def run(reply):
     SessionLocal.configure(bind=demo)
     try:
         seed_articles()
-        with patch("deduplication.ask_json", reply), patch("signals.ask_json", reply):
+        with patch("ai.deduplication.ask_json", reply), patch("ai.signals.ask_json", reply):
             generate_signals()
         for signal in main.list_signals():
             print(main.SignalResponse.model_validate(signal).model_dump_json(indent=2))
