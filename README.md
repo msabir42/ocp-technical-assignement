@@ -16,13 +16,14 @@ python -m pip install -r requirements.txt
 
 Put `DEEPSEEK_API=your_kairos_key` in the local `.env` file, then run
 `python demo.py`. Each run starts with an empty temporary SQLite database,
-fetches current feed articles, embeds and classifies them, then calls
+fetches one current article per feed by default, embeds and classifies them, then calls
 `deepseek/v4.1-flash-fast` to review duplicates and generate procurement signals.
 The terminal shows progress and feed errors. Open the
 [live dashboard](http://127.0.0.1:8001/) once the server starts.
 The first run can download MiniLM. Live results depend on feed availability,
 article content and the model response. This run uses your Kairos credit.
-The temporary database is removed when the demo exits.
+The temporary database is removed when the demo exits. Use
+`python demo.py --articles-per-feed 3` to process a larger live sample.
 
 ## Offline sample
 

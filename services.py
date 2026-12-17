@@ -9,7 +9,7 @@ from db.connect import SessionLocal
 from db.models import Article, Source, SourceType
 
 
-def ingest_articles() -> list[dict]:
+def ingest_articles(*, limit_per_source: int | None = None) -> list[dict]:
     """Collect and store articles, with a separate result for each source."""
     results = []
     for source in sources:
@@ -49,7 +49,7 @@ def ingest_articles() -> list[dict]:
                 select(Source.id).where(Source.url == source["url"])
             ).scalar_one()
 
-            for article in normalized:
+            for article in normalized[:limit_per_source]:
                 article_id = db.scalar(
                     insert(Article)
                     .values(**article, source_id=source_id)

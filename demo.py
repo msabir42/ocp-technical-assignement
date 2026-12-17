@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 import uvicorn
 
 
-def run_live(port):
+def run_live(port, articles_per_feed):
     from dotenv import load_dotenv
 
     load_dotenv(Path(__file__).with_name(".env"))
@@ -30,7 +30,7 @@ def run_live(port):
 
         Base.metadata.create_all(engine)
         print("Fetching current articles from the configured feeds...", flush=True)
-        report = ingest_articles()
+        report = ingest_articles(limit_per_source=articles_per_feed)
         for source in report:
             print(f"{source['source']}: {source['inserted']} new articles", flush=True)
             if source["error"]:
@@ -67,11 +67,15 @@ def main():
     parser.add_argument("--snapshot", action="store_true", help="open the saved offline sample")
     parser.add_argument("--prepare", action="store_true", help="prepare the offline sample and exit")
     parser.add_argument("--port", type=int, default=8001)
+    parser.add_argument("--articles-per-feed", type=int, default=1,
+                        help="maximum current articles per feed for the live run (default: 1)")
     args = parser.parse_args()
+    if args.articles_per_feed < 1:
+        parser.error("--articles-per-feed must be at least 1")
     if args.snapshot or args.prepare:
         run_snapshot(args.port, args.prepare)
     else:
-        run_live(args.port)
+        run_live(args.port, args.articles_per_feed)
 
 
 if __name__ == "__main__":
