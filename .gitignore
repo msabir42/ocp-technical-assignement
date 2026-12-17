@@ -4,3 +4,7 @@
 # Local SQLite data and transaction files
 /db/db.sqlite3
 /db/db.sqlite3-*
+
+__pycache__/
+*.py[cod]
+/demo/marketswell.sqlite3*

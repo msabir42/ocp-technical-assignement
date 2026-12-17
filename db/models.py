@@ -2,7 +2,7 @@ import enum
 
 from db.connect import Base
 from sqlalchemy import (
-    Column, DateTime, Integer, LargeBinary,
+    Column, DateTime, Float, Integer, LargeBinary,
     Text, ForeignKey, Table
 )
 from sqlalchemy import Enum as SQLEnum
@@ -40,6 +40,14 @@ article_insights = Table(
 )
 
 
+class Topic(Base):
+    __tablename__ = "topics"
+
+    slug = Column(Text, primary_key=True)
+    name = Column(Text, nullable=False)
+    query = Column(Text)
+
+
 class Article(Base):
     __tablename__ = "articles"
 
@@ -47,6 +55,8 @@ class Article(Base):
     title = Column(Text, nullable=False)
     body = Column(Text)
     embedding = Column(LargeBinary)
+    topic = Column(Text, ForeignKey("topics.slug"))
+    topic_score = Column(Float)
     url = Column(Text, unique=True, nullable=False)
     published_at = Column(DateTime)
     source_id = Column(Integer, ForeignKey("source.id"), nullable=False)
@@ -60,6 +70,10 @@ class Article(Base):
 
 
 class Insight(Base):
+    @property
+    def top_topic_score(self):
+        return max((a.topic_score for a in self.articles if a.topic_score is not None), default=None)
+
     __tablename__ = "insights"
 
     id = Column(Integer, primary_key=True)

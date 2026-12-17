@@ -1,3 +1,6 @@
+import os
+from urllib.parse import urlencode
+
 if __package__:
     from . import api, htmls, rss
 else:
@@ -6,17 +9,27 @@ else:
 
 sources = [
     {
+        "name": "Supply Chain Dive",
+        "url": "https://www.supplychaindive.com/feeds/news/",
+        "type": "rss",
+        "category": "supply_chain",
+    },
+    {
         "name": "World Fertilizer",
         "url": "https://www.worldfertilizer.com/news/",
         "type": "html",
         "category": "materials"
     },
     {
-        "name": "GDELT",
-        "url": "https://api.gdeltproject.org/api/v2/doc/doc",
-        "type": "api",
+        "name": "Google News",
+        "url": "https://news.google.com/rss/search?" + urlencode({
+            "q": '(fertilizer OR fertiliser OR ammonia OR "phosphate rock" OR sulfur OR sulphur OR "natural gas") (exports OR sanctions OR tariffs OR supply OR trade) when:7d',
+            "hl": "en-US",
+            "gl": "US",
+            "ceid": "US:en",
+        }),
+        "type": "rss",
         "category": "geopolitics",
-        "query": '(sulfur OR sulphur OR ammonia OR "phosphate rock" OR "natural gas" OR fertilizer OR fertiliser) sourcelang:english',
     },
     {
         "name": "EIA",
@@ -25,6 +38,18 @@ sources = [
         "category": "energy"
     }
 ]
+
+
+gdelt = {
+    "name": "GDELT",
+    "url": "https://api.gdeltproject.org/api/v2/doc/doc",
+    "type": "api",
+    "category": "geopolitics",
+    "query": '(sulfur OR sulphur OR ammonia OR "phosphate rock" OR "natural gas" OR fertilizer OR fertiliser) sourcelang:english',
+}
+
+if os.getenv("ENABLE_GDELT") == "1":
+    sources.append(gdelt)
 
 
 def collect_articles(source: dict) -> list[dict]:

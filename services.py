@@ -1,7 +1,8 @@
 from requests import RequestException
-from sqlalchemy import select
+from sqlalchemy import or_, select, update
 from sqlalchemy.dialects.sqlite import insert
 
+from data.htmls import article_body
 from data.normalize import normalize_article
 from data.sources import collect_articles, sources
 from db.connect import SessionLocal
@@ -31,7 +32,10 @@ def ingest_articles() -> list[dict]:
         normalized = []
         for article in raw_articles:
             try:
-                normalized.append(normalize_article(article))
+                item = normalize_article(article)
+                if source["name"] == "World Fertilizer" and item["body"]:
+                    item["body"] = "Summary: " + item["body"]
+                normalized.append(item)
             except ValueError:
                 result["invalid"] += 1
 
@@ -57,4 +61,33 @@ def ingest_articles() -> list[dict]:
                 else:
                     result["inserted"] += 1
 
+    for result in results:
+        if result["source"] == "World Fertilizer":
+            enrich_world_fertilizer(result)
     return results
+
+
+def enrich_world_fertilizer(result):
+    pending = or_(Article.body.is_(None), Article.body == "", Article.body.startswith("Summary: "))
+    with SessionLocal() as db:
+        rows = db.execute(
+            select(Article.id, Article.url).join(Source)
+            .where(Source.name == "World Fertilizer", pending)
+        ).all()
+
+    result["bodies_updated"] = 0
+    result["body_failures"] = []
+    for article_id, url in rows:
+        try:
+            body = article_body(url)
+            if not body:
+                raise ValueError("No article paragraphs found")
+        except (RequestException, OSError, ValueError) as exc:
+            result["body_failures"].append({"url": url, "error": str(exc)})
+            continue
+        with SessionLocal.begin() as db:
+            result["bodies_updated"] += db.execute(
+                update(Article).where(Article.id == article_id, pending)
+                .values(body=body, embedding=None, topic=None, topic_score=None)
+                .execution_options(synchronize_session=False)
+            ).rowcount

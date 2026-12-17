@@ -1,19 +1,26 @@
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
+from sqlalchemy import func, select
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, field_serializer
+from signals import Signal
 
-from db.connect import Base, SessionLocal, engine
+from db.connect import Base, SessionLocal, engine, ensure_topic_columns
 from db.crud import articles, sources
-from db.models import SourceType
+from db.models import Article, Insight, Priority, SourceType, Topic
+from db.topics import seed_topics
+from sqlalchemy.orm import selectinload
 from services import ingest_articles
+from dashboard import setup_dashboard
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(engine)
+    ensure_topic_columns(engine)
+    seed_topics(engine)
     yield
 
 
@@ -38,12 +45,32 @@ class ArticleResponse(BaseModel):
     body: str | None
     published_at: datetime | None
     source_id: int
+    topic: str | None
+    topic_score: float | None
 
     @field_serializer("published_at")
     def serialize_published_at(self, value: datetime | None) -> datetime | None:
         if value is None:
             return None
         return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+
+
+class TopicResponse(BaseModel):
+    slug: str
+    name: str
+    article_count: int
+
+
+@app.get("/topics", response_model=list[TopicResponse])
+def list_topics():
+    query = (
+        select(Topic.slug, Topic.name, func.count(Article.id).label("article_count"))
+        .outerjoin(Article, Article.topic == Topic.slug)
+        .group_by(Topic.slug, Topic.name)
+        .order_by(Topic.name)
+    )
+    with SessionLocal() as db:
+        return db.execute(query).mappings().all()
 
 
 @app.get("/sources", response_model=list[SourceResponse])
@@ -53,9 +80,19 @@ def list_sources():
 
 
 @app.get("/articles", response_model=list[ArticleResponse])
-def list_articles(offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100)):
+def list_articles(
+    offset: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=100),
+    topic: str | None = None,
+    relevant_only: bool = False,
+):
+    query = select(Article).order_by(Article.id)
+    if topic:
+        query = query.where(Article.topic == topic)
+    if relevant_only:
+        query = query.where(Article.topic != "other")
     with SessionLocal() as db:
-        return articles.list(db, offset=offset, limit=limit)
+        return db.scalars(query.offset(offset).limit(limit)).all()
 
 
 @app.get("/articles/{article_id}", response_model=ArticleResponse)
@@ -76,24 +113,34 @@ def ingest():
     return report
 
 
-ids = []
+class SignalSource(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    title: str
+    url: str
 
 
-@app.get("/id")
-async def get_all_ids():
-    return {"ids": ids}
+class SignalResponse(Signal):
+    top_topic_score: float | None
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    articles: list[SignalSource]
 
 
-@app.get("/id/{id}")
-async def get_id(id: int):
-    if id in ids:
-        return {"message": "id found"}
-    raise HTTPException(status_code=404, detail="id not found")
+@app.get("/signals", response_model=list[SignalResponse])
+def list_signals(priority: Priority | None = None):
+    query = select(Insight).options(selectinload(Insight.articles))
+    if priority:
+        query = query.where(Insight.priority == priority)
+    with SessionLocal() as db:
+        urgency_rank = {Priority.HIGH: 0, Priority.MEDIUM: 1, Priority.LOW: 2}
+        rows = db.scalars(query.order_by(Insight.id.desc())).all()
+
+        def rank(signal):
+            score = signal.top_topic_score
+            return urgency_rank[signal.priority], score is None, -(score or 0)
+
+        return sorted(rows, key=rank)
 
 
-@app.post("/id/{id}", status_code=201)
-async def post_id(id: int):
-    if id in ids:
-        raise HTTPException(status_code=409, detail="ID already exists")
-    ids.append(id)
-    return {"message": "id added"}
+setup_dashboard(app, list_topics, list_signals)

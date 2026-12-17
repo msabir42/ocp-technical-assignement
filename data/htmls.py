@@ -5,12 +5,28 @@ from urllib.parse import urljoin, urlsplit
 import requests
 from bs4 import BeautifulSoup
 
+if __package__:
+    from .fetch import fetch
+else:
+    from fetch import fetch
 
 
 def parse(website: str) -> list[dict]:
-    """Read World Fertilizer news cards without downloading individual articles."""
-    response = requests.get(website, timeout=30)
-    response.raise_for_status()
+    """Read World Fertilizer news cards for subsequent body collection."""
+    errors = []
+    for url in dict.fromkeys([website, urljoin(website, "/")]):
+        try:
+            articles = extract_articles(fetch(url))
+        except requests.RequestException as exc:
+            errors.append(str(exc))
+            continue
+        if articles:
+            return articles
+        errors.append(f"No dated article links on {url}")
+    raise ValueError(" | ".join(errors))
+
+
+def extract_articles(response):
     page = BeautifulSoup(response.content, "html.parser")
     articles = {}
     for link in page.select("a[href]"):
@@ -37,3 +53,27 @@ def parse(website: str) -> list[dict]:
             "published_at": date,
         }
     return list(articles.values())
+
+
+def article_body(url: str) -> str:
+    if urlsplit(url).hostname != "www.worldfertilizer.com":
+        raise ValueError("Unexpected article host")
+    page = BeautifulSoup(fetch(url).content, "html.parser")
+    for tag in page.select("nav, aside, footer, form, script, style, .advertisement"):
+        tag.decompose()
+    root = page.select_one('[itemprop="articleBody"], .article-body, .article-content')
+    if root:
+        paragraphs = root.find_all("p")
+    else:
+        heading = page.find("h1")
+        if not heading:
+            return ""
+        paragraphs = heading.find_all_next(["p", "h2", "h3"])
+    lines = []
+    for tag in paragraphs:
+        text = tag.get_text(" ", strip=True)
+        if re.match(r"^(you might also like|related (articles|news)|read more|published by|subscribe|register for|for more information)", text, re.I):
+            break
+        if tag.name == "p" and text and text not in lines:
+            lines.append(text)
+    return " ".join(lines)

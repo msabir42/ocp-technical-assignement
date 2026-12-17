@@ -1,0 +1,114 @@
+{% macro signal_facts(s) -%}
+<div class="facts"><div><small>Reported facts</small><p>{{ s.reported_facts }}</p></div><div><small>Inferred impact</small><p>{{ s.inferred_impact }}</p></div></div>
+
+{%- endmacro %}
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MarketSwell · Procurement intelligence</title>
+<script>document.documentElement.dataset.theme = localStorage.getItem('theme') || 'dark'</script>
+<link rel="stylesheet" href="/static/terminal.css">
+<script defer src="/static/dashboard.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="#overview"><svg width="34" height="30" viewBox="0 0 34 30" aria-hidden="true"><path d="M1 24L12 5L17 14L22 5L33 24M10 24L17 13L24 24" fill="none" stroke="currentColor" stroke-width="4"/></svg>Market<span>Swell</span></a>
+  <nav>{% for page in ['Overview','Signals','Articles','Search'] %}<a href="#{{ page|lower }}">{{ page }}</a>{% endfor %}</nav>
+  <div class="tools"><time></time><button id="theme"></button></div>
+</header>
+<main>
+  <div class="heading"><h1>Market overview</h1><a class="searchlink" href="#search"><span aria-hidden="true" class="lens"></span> Semantic search <kbd>/</kbd></a></div>
+  {% if demo_snapshot %}<p class="snapshot-note">Interview snapshot · Reviewed signals from collected articles</p>{% endif %}
+  <section id="overview">
+    <div class="briefing{% if not signals %} no-signals{% endif %}">
+    {% if signals %}
+    {% set lead = signals[0] %}
+    <section class="panel lead" aria-labelledby="lead-title">
+      <div class="lead-label"><small>Top procurement signal</small><span class="tag" data-level="{{ lead.priority.value }}">{{ lead.priority.value }} priority</span></div>
+      <h2 id="lead-title">{{ lead.title }}</h2>
+      <p class="lead-meta">{{ lead.material }} <span>·</span> {{ lead.articles|length }} source article{{ 's' if lead.articles|length != 1 }}</p>
+      {{ signal_facts(lead) }}
+      <div class="lead-footer"><button class="open-lead" data-signal="{{ lead.id }}">View rationale and sources <span aria-hidden="true">↗</span></button><a href="#signals">All signals →</a></div>
+    </section>
+    {% endif %}
+    <section class="coverage" aria-labelledby="coverage-title"><h2 id="coverage-title">Coverage at a glance</h2>
+    <div class="metrics">
+    {% for label,value,caption,color in [
+      ('Articles', articles|length, (sources|length) ~ ' sources', 'blue'),
+      ('Relevant', relevant, (((100 * relevant / articles|length)|round(1)) if articles else 0) ~ '% of coverage', 'green'),
+      ('Market signals', signals|length, 'Extracted events', 'amber'),
+      ('High priority', signals|selectattr('priority.value','equalto','high')|list|length, 'Needs attention', 'red')] %}
+      <div class="{{ color }}"><small>{{ label }}</small><strong>{{ value }}</strong><span>{{ caption }}</span></div>
+    {% endfor %}
+    </div>
+    </section>
+    </div>
+    <div class="charts">
+      <section class="panel">
+        <h2>Article activity <small>14 days · by publication date</small></h2>
+        {% if activity %}<div id="plot" data-days='{{ activity|tojson }}'></div>
+        {% else %}<p>No dated articles yet.</p>{% endif %}
+      </section>
+      <section class="panel">
+        <h2>Topic coverage <small>Articles</small></h2>
+        <div class="bars">
+          {% for t in topics %}
+          <button data-topic="{{ t.slug }}"><span>{{ t.name }}</span><i><b style="width:{{ 100*t.article_count / (topics[0].article_count or 1) }}%"></b></i>{{ t.article_count }}</button>
+          {% endfor %}
+        </div>
+      </section>
+    </div>
+  </section>
+  <form hidden id="search"><input aria-label="Semantic query" placeholder="Search by meaning, e.g. ammonia supply in Europe" required maxlength="300"><button>Search</button></form>
+  <section class="panel" id="feed">
+    <div class="toolbar">
+      <h2 id="sectionTitle">Top articles by topic score</h2>
+      <select id="topic" aria-label="Topic"><option value="">All topics</option>{% for t in topics %}<option value="{{ t.slug }}">{{ t.name }}</option>{% endfor %}</select>
+      <select id="source" aria-label="Source"><option value="">All sources</option>{% for name in sources %}<option>{{ name }}</option>{% endfor %}</select>
+      <select hidden id="priority" aria-label="Priority"><option value="">All priorities</option><option>high</option><option>medium</option><option>low</option></select>
+      <button id="preview" hidden>Preview sample signals</button>
+      <a id="all" href="#articles">View all →</a>
+    </div>
+    <div class="scroll">
+    <table id="articles">
+      <thead><tr><th>Published</th><th>Topic</th><th>Headline</th><th>Source</th><th>Similarity</th></tr></thead>
+      <tbody>{% for a in articles %}
+      <tr data-id="{{ a.id }}" data-topic="{{ a.topic or '' }}" data-source="{{ a.source.name }}" data-score="{{ '%.2f'|format(a.topic_score) if a.topic_score is not none else '—' }}">
+        <td>{{ a.published_at.strftime('%d %b %y') if a.published_at else '—' }}</td>
+        <td><span class="tag">{{ names.get(a.topic,'Unclassified') }}</span></td>
+        <td><button class="headline">{{ a.title }}</button>
+          <template><h3>{{ a.title }}</h3><small>{{ a.source.name }} · {{ names.get(a.topic,'Unclassified') }}</small><p>{{ a.body or 'No article summary available.' }}</p><a href="{{ a.url }}" target="_blank" rel="noopener noreferrer">Read original ↗</a></template>
+        </td>
+        <td>{{ a.source.name }}</td><td></td>
+      </tr>{% endfor %}</tbody>
+    </table>
+    <table hidden id="signals">
+      <thead><tr><th>Priority</th><th>Material</th><th>Market signal</th><th>Source articles</th><th title="Highest topic match among linked articles">Top topic score</th></tr></thead>
+      <tbody>
+      {% for s in signals %}
+      <tr data-priority="{{ s.priority.value }}" data-topics="{{ s.articles|map(attribute='topic')|join(' ') }}">
+        <td><span class="tag">{{ s.priority.value }}</span></td><td>{{ s.material }}</td>
+        <td><button class="headline" id="signal-{{ s.id }}">{{ s.title }}</button>
+          <template><h3>{{ s.title }}</h3>{{ signal_facts(s) }}
+          <small>Why {{ s.priority.value }} priority?</small><p>{{ s.priority_reason }}</p>
+          <small>Source articles</small>
+          <ul>{% for a in s.articles %}<li><a href="{{ a.url }}" target="_blank" rel="noopener noreferrer">{{ a.title }} ↗</a></li>{% endfor %}</ul></template>
+        </td><td>{{ s.articles|length }}</td>
+        <td>{{ "%.2f"|format(s.top_topic_score) if s.top_topic_score is not none else "—" }}</td>
+      </tr>{% endfor %}
+      {% for level,title,fact,impact,reason in [
+        ('high','Sulfur plant closes for repairs','Example Sulfur closed its plant on May 1.','Available supply could fall, raising spot prices.','Production has stopped. Check near-term orders.'),
+        ('medium','Sulfur production resumes','Example Sulfur reopened on May 4.','Availability could improve as deliveries restart.','Monitor shipment schedules for delays.')] %}
+      <tr hidden data-sample data-topics="sulfur" data-priority="{{ level }}"><td><span class="tag">{{ level }}</span></td><td>Sulfur</td><td><button class="headline">{{ title }}</button>
+      <template><small>Fictional example</small><h3>{{ title }}</h3><div class="facts"><div><small>Reported facts</small><p>{{ fact }}</p></div><div><small>Inferred impact</small><p>{{ impact }}</p></div></div><small>{{ level }} priority</small><p>{{ reason }}</p></template></td><td>Sample</td><td>—</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <p id="status" role="status"></p>
+  </section>
+</main>
+<dialog aria-labelledby="detail-title"><button id="close" aria-label="Close">×</button><article></article></dialog>
+</body></html>
