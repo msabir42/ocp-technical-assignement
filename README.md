@@ -12,8 +12,21 @@ From the repository root, use Python 3.12 or 3.13. Install dependencies once.
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-python demo.py
 ```
+
+Put `DEEPSEEK_API=your_kairos_key` in the local `.env` file, then run
+`python demo.py`. Each run starts with an empty temporary SQLite database,
+fetches current feed articles, embeds and classifies them, then calls
+`deepseek/v4.1-flash-fast` to review duplicates and generate procurement signals.
+The terminal shows progress and feed errors. Open the
+[live dashboard](http://127.0.0.1:8001/) once the server starts.
+The first run can download MiniLM. Live results depend on feed availability,
+article content and the model response. This run uses your Kairos credit.
+The temporary database is removed when the demo exits.
+
+## Offline sample
+
+Run `python demo.py --snapshot` to browse the saved assessment sample.
 
 Open the [dashboard](http://127.0.0.1:8001/) to start with the highest-priority signal. The [Signals view](http://127.0.0.1:8001/#signals) lists the full watchlist. The packaged assessment snapshot contains 18 articles from four feeds and five manually reviewed example signals. The regional US gas example was adapted from a live model response. The other four were curated for the demo. Article records include abbreviated summaries and retain the source links, topic scores and embeddings from the original collection. The demo uses its own SQLite database. Browsing the saved results works offline after setup. Semantic search embeds the query at request time and requires the MiniLM model to be available locally.
 
@@ -49,7 +62,7 @@ To generate fresh signals, configure your OpenAI-compatible provider in the repo
 
 ## Interview walkthrough
 
-Open the [five-slide PDF](MarketSwell-presentation.pdf), or open its [HTML source](presentation.html) locally and use the arrow keys to present. Allow 3 minutes for the buyer’s problem, 5 for the pipeline and design choices, 8 for the working demo, and 4 for limitations and discussion.
+Open the [five-slide PDF](MarketSwell-presentation.pdf), or open its [HTML source](presentation.html) locally and use the arrow keys to present. Allow 3 minutes for the buyer’s problem, 5 for the pipeline and design choices, 8 for the working demo, and 4 for limitations and discussion. Start the live run early enough to show both the feed and model progress and the resulting dashboard.
 
 The topic threshold and duplicate threshold are starting assumptions. One primary label can miss secondary topics. Similarity screening can miss paraphrases, and an LLM can infer too much from a short headline. Analyst-labeled articles and event pairs would let us measure relevance recall, duplicate precision and priority agreement. For larger collections, incremental jobs, indexed candidate retrieval and pagination would address the current full-corpus scans.
 
