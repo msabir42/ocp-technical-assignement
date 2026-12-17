@@ -1,2 +1,6 @@
 .*
 !.gitignore
+
+# Local SQLite data and transaction files
+/db/db.sqlite3
+/db/db.sqlite3-*

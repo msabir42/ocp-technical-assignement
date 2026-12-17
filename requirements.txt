@@ -1,0 +1,10 @@
+beautifulsoup4==4.15.0
+fastapi[standard]==0.167.0
+fastembed==0.10.0
+feedparser==6.0.14
+pydantic==2.14.4
+python-dotenv==1.2.4
+requests==2.34.2
+sqlalchemy==2.1.10
+sqlite-vec==0.1.9
+uvicorn==0.56.0
