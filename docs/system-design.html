@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>MarketSwell system design</title>
+<style>
+@page { size:A4; margin:17mm 17mm 16mm }
+:root { --ink:#1d2b25; --muted:#5b6a63; --green:#23704f; --brown:#82540f; --line:#d3d9d1; --tint:#f1f5ee }
+* { box-sizing:border-box }
+body { margin:0; color:var(--ink); font:10pt/1.48 "DejaVu Sans","Liberation Sans",Arial,sans-serif; font-size:9.3pt; print-color-adjust:exact; -webkit-print-color-adjust:exact }
+h1,h2,h3 { font-family:"Liberation Serif",Georgia,serif; font-weight:600; line-height:1.15; break-after:avoid }
+h1 { font-size:27pt; margin:0 0 2mm }
+h2 { font-size:16pt; margin:7mm 0 2.2mm; padding-top:2.6mm; border-top:1px solid var(--line) }
+h3 { font-size:12pt; margin:4mm 0 1mm }
+p { margin:0 0 2.4mm } ul,ol { margin:0 0 2.4mm; padding-left:5mm } li { margin-bottom:1.1mm }
+.lead { font-size:11pt; color:var(--muted); margin-bottom:4mm }
+table { width:100%; border-collapse:collapse; margin:1.5mm 0 3mm; font-size:8.6pt }
+th { text-align:left; color:var(--green); border-bottom:1.5px solid var(--green); padding:1.3mm 2mm 1.3mm 0 }
+td { vertical-align:top; border-bottom:1px solid var(--line); padding:1.5mm 2.5mm 1.5mm 0 }
+table,figure,.note { break-inside:avoid }
+td:first-child { font-weight:700 }
+code { font:8.3pt "DejaVu Sans Mono",monospace; background:var(--tint); padding:0 .8mm }
+pre { background:var(--tint); padding:3mm; margin:1mm 0 3mm; font:8.3pt/1.5 "DejaVu Sans Mono",monospace; break-inside:avoid }
+figure { margin:2mm 0 3mm } figcaption { color:var(--muted); font-size:8.4pt; margin-top:1.5mm }
+svg { width:100%; height:auto; display:block } svg text { font-family:"DejaVu Sans",Arial,sans-serif; fill:#1d2b25 }
+.note { background:var(--tint); padding:3mm 4mm; margin:2mm 0 3mm } .note p:last-child { margin:0 }
+.new { break-before:page; border-top:0; padding-top:0; margin-top:0 }
+</style></head><body>
+
+<h1>MarketSwell system design</h1>
+<p class="lead">A proof of concept that turns fertilizer and energy news into a ranked list of market events for procurement analysts.</p>
+
+<h3>The problem</h3>
+<p>A plant outage, price move or port closure can change the cost or availability of a raw material. News about it is spread over many sites, and several sites repeat the same story. An analyst has to answer three questions quickly: what happened, why does it matter to us, and what should I look at first?</p>
+<h3>The approach</h3>
+<p>MarketSwell collects articles, drops the irrelevant ones, groups reports of the same event, and writes one <b>signal</b> per event. Each signal keeps reported facts apart from inferred impact, has a priority with a reason, and links back to its source articles.</p>
+
+<h2>1. Architecture</h2>
+<figure>
+<svg viewBox="0 0 760 372" role="img" aria-label="Architecture: news sources feed a five-step pipeline that stores results in SQLite, which FastAPI serves to the dashboard and REST API">
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#5b6a63"/></marker></defs>
+<g fill="#fff" stroke="#b9c3b8" stroke-width="1.2"><rect x="1" y="22" width="758" height="50" rx="5"/></g>
+<text x="1" y="13" font-size="11" font-weight="700" style="fill:#82540f">Public news sources</text>
+<g font-size="11.5" text-anchor="middle"><text x="105" y="51">World Fertilizer (HTML)</text><text x="290" y="51">Supply Chain Dive (RSS)</text><text x="475" y="51">Google News (RSS)</text><text x="655" y="51">EIA (RSS)</text></g>
+<path d="M72 72V110" stroke="#5b6a63" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="84" y="96" font-size="11" font-weight="700" style="fill:#82540f">Pipeline</text>
+<g fill="#e6efe4" stroke="#23704f" stroke-width="1.2"><rect x="1" y="114" width="136" height="84" rx="5"/><rect x="156" y="114" width="136" height="84" rx="5"/><rect x="311" y="114" width="136" height="84" rx="5"/></g>
+<g fill="#f8ecd8" stroke="#82540f" stroke-width="1.2"><rect x="466" y="114" width="136" height="84" rx="5"/><rect x="621" y="114" width="138" height="84" rx="5"/></g>
+<g font-size="12" font-weight="700" text-anchor="middle"><text x="69" y="136">1. Collect</text><text x="224" y="136">2. Embed</text><text x="379" y="136">3. Filter</text><text x="534" y="136">4. Group</text><text x="690" y="136">5. Extract</text></g>
+<g font-size="10.3" text-anchor="middle"><text x="69" y="156">fetch, clean,</text><text x="69" y="170">skip known URLs</text><text x="224" y="156">text to a vector,</text><text x="224" y="170">384 numbers</text><text x="379" y="156">closest topic,</text><text x="379" y="170">score ≥ 0.25</text><text x="534" y="156">similar pairs ≥ 0.90,</text><text x="534" y="170">LLM confirms</text><text x="690" y="156">facts, impact,</text><text x="690" y="170">priority, reason</text></g>
+<g font-size="9.6" text-anchor="middle"><text x="69" y="189">Python</text><text x="224" y="189">MiniLM, local</text><text x="379" y="189">cosine similarity</text><text x="534" y="189">MiniLM + LLM</text><text x="690" y="189">LLM + Pydantic</text></g>
+<g stroke="#5b6a63" stroke-width="1.4"><path d="M138 156H153" marker-end="url(#a)"/><path d="M293 156H308" marker-end="url(#a)"/><path d="M448 156H463" marker-end="url(#a)"/><path d="M603 156H618" marker-end="url(#a)"/></g>
+<path d="M379 202V232" stroke="#5b6a63" stroke-width="1.4" marker-start="url(#a)" marker-end="url(#a)"/><text x="392" y="220" font-size="10.3">steps read from and save to the database</text>
+<rect x="156" y="236" width="446" height="42" rx="5" fill="#fff" stroke="#1d2b25" stroke-width="1.4"/><text x="379" y="262" font-size="12" text-anchor="middle"><tspan font-weight="700">SQLite</tspan>: sources, articles, topics, signals</text>
+<path d="M379 279V305" stroke="#5b6a63" stroke-width="1.4" marker-end="url(#a)"/>
+<rect x="156" y="309" width="446" height="42" rx="5" fill="#fff" stroke="#1d2b25" stroke-width="1.4"/><text x="379" y="335" font-size="12" text-anchor="middle"><tspan font-weight="700">FastAPI</tspan>: dashboard, REST API, search by meaning</text>
+<rect x="1" y="312" width="12" height="12" fill="#e6efe4" stroke="#23704f"/><text x="19" y="322" font-size="10">runs locally</text><rect x="1" y="332" width="12" height="12" fill="#f8ecd8" stroke="#82540f"/><text x="19" y="342" font-size="10">calls the LLM</text>
+</svg>
+<figcaption>Cheap local steps run first, so only relevant articles reach the paid LLM. A fifth source, GDELT, can be switched on.</figcaption>
+</figure>
+<p>The pipeline starts in the background when the server starts, so the dashboard is available at once. It can also be run alone with <code>pipeline.py</code>. Because the early steps save their results, an LLM failure does not lose the collected articles.</p>
+
+<h2>2. Data model</h2>
+<table>
+<tr><th style="width:24%">Table</th><th>Content</th></tr>
+<tr><td>source</td><td>Name, URL and type (RSS, HTML or API). One source has many articles.</td></tr>
+<tr><td>articles</td><td>Title, text, unique URL, date, vector, topic and topic score.</td></tr>
+<tr><td>topics</td><td>Name and the description used for matching.</td></tr>
+<tr><td>insights</td><td>The signals. <code>article_insights</code> links each signal to one or more articles.</td></tr>
+</table>
+
+<h2 class="new">3. How an article becomes a signal</h2>
+<table>
+<tr><th style="width:17%">Step</th><th style="width:47%">What it does</th><th>Why</th></tr>
+<tr><td>Collect<br><code>services.py</code></td><td>Reads each feed, strips HTML and tracking parameters, converts dates to UTC, and skips URLs already saved.</td><td>All sources get one common format. If one feed fails, the others continue.</td></tr>
+<tr><td>Embed<br><code>embed.py</code></td><td>Turns title and text into a vector with a multilingual MiniLM model.</td><td>Free, local, and compares meaning rather than keywords.</td></tr>
+<tr><td>Filter<br><code>classification.py</code></td><td>Compares the vector with six topic descriptions: sulfur, ammonia, phosphates, natural gas, logistics, fertilizers. Below 0.25 the article becomes <code>other</code>.</td><td>No training data is needed. A topic is one sentence of text, so it is easy to change.</td></tr>
+<tr><td>Group<br><code>deduplication.py</code></td><td>Finds pairs with similarity of at least 0.90. The LLM labels each pair duplicate, related, unrelated or uncertain.</td><td>Similar text is not always the same event: “plant closes” and “plant reopens” must stay separate.</td></tr>
+<tr><td>Extract<br><code>signals.py</code></td><td>Sends the longest article of each group to the LLM, or gets “no signal” back. Pydantic checks the structure of the reply.</td><td>One signal per event, linked to every article that reported it.</td></tr>
+</table>
+
+<h3>What a signal contains</h3>
+<table>
+<tr><th style="width:24%">Field</th><th>Example from the saved sample</th></tr>
+<tr><td>Reported facts</td><td>Elessent announced an immediate global increase of US$1 per litre for its cesium-promoted sulfuric acid catalysts, subject to contract terms.</td></tr>
+<tr><td>Inferred impact</td><td>Buyers using these catalysts could face higher replacement costs on uncovered orders.</td></tr>
+<tr><td>Priority and reason</td><td>High. The price change is already effective. Check which open orders are covered by existing contracts.</td></tr>
+<tr><td>Source</td><td>World Fertilizer, with a link to the article.</td></tr>
+</table>
+
+<h3>How signals are ranked</h3>
+<p><b>High</b> means immediate disruption or major price risk, <b>medium</b> a developing risk to monitor, and <b>low</b> a routine update. Within the same priority, the signal with the highest topic score comes first. Priority measures urgency. Topic score only measures how closely the text matches a topic.</p>
+
+<h2>4. API</h2>
+<table>
+<tr><th style="width:24%">Endpoint</th><th>Result</th></tr>
+<tr><td>GET /</td><td>Dashboard with filters and links to sources.</td></tr>
+<tr><td>GET /signals</td><td>Ranked signals, with an optional priority filter.</td></tr>
+<tr><td>GET /articles</td><td>Articles by page, with topic and relevance filters.</td></tr>
+<tr><td>GET /search?q=</td><td>The 20 articles closest in meaning to the query.</td></tr>
+<tr><td>POST /ingest</td><td>Collects news on demand.</td></tr>
+</table>
+
+<h2 class="new">5. Technical choices</h2>
+<table>
+<tr><th style="width:24%">Choice</th><th style="width:38%">Benefit</th><th>Cost</th></tr>
+<tr><td>Local embeddings before the LLM</td><td>Fewer paid calls, and most filtering stays on the machine.</td><td>A small model can choose the wrong topic.</td></tr>
+<tr><td>Two-step duplicate check</td><td>The LLM judges events, not just similar wording.</td><td>Copies that score below 0.90 are never compared by the LLM.</td></tr>
+<tr><td>LLM for extraction</td><td>Handles varied writing without hand-written rules.</td><td>It can misread a text or infer too much.</td></tr>
+<tr><td>SQLite</td><td>No database server to install.</td><td>Limited concurrent writes, and no vector index is used.</td></tr>
+<tr><td>Server-rendered page</td><td>Small codebase with no front-end build.</td><td>The page must be refreshed to show new signals.</td></tr>
+</table>
+
+<h2>6. Assumptions and limitations</h2>
+<p>We assume public headlines and summaries carry enough detail to spot an event, that one main topic per article is enough, and that an analyst checks a signal before acting on it.</p>
+<ul>
+<li><b>Thresholds are not measured.</b> 0.25 and 0.90 are starting values. No labelled data has tested them.</li>
+<li><b>Topics can be wrong.</b> In the saved sample, “Air cargo spot rates spike 32%” is labelled natural gas instead of logistics.</li>
+<li><b>Priority lacks business context.</b> The LLM sees only the article, not our stock, contracts or market prices.</li>
+<li><b>Facts are not verified.</b> The prompt asks for explicit facts only, but no code compares them with the article.</li>
+<li><b>Some text is thin.</b> Several feeds provide only a headline or summary.</li>
+<li><b>Growth is limited.</b> Every relevant article is compared with every other one, and articles with no signal are sent to the LLM again on each run.</li>
+</ul>
+<div class="note"><p><b>About the saved sample.</b> It holds 18 real articles from four sources with shortened text. Of its five signals, one was adapted from a live model reply and four were written by hand for the demo. It shows the interface reliably, but it is not evidence of model accuracy.</p></div>
+
+<h2 class="new">7. Improvements</h2>
+<p>The biggest gap is context, so that comes before scale.</p>
+<table>
+<tr><th style="width:27%">Step</th><th style="width:38%">What to add</th><th>What it gives the analyst</th></tr>
+<tr><td>1. Measure quality</td><td>Articles, pairs and priorities labelled by an analyst, and a check that facts appear in the source.</td><td>Known error rates, and thresholds chosen from data.</td></tr>
+<tr><td>2. Business data</td><td>Price history, stock levels, storage and production, read with ordinary database queries.</td><td>A sulfur outage ranks higher with 12 days of stock than with 90.</td></tr>
+<tr><td>3. RAG</td><td>Retrieve similar past events and give them to the LLM. The search by meaning already exists.</td><td>“What happened to prices last time?”</td></tr>
+<tr><td>4. GraphRAG</td><td>Links between plants, suppliers, ports, materials and orders. Only if plain RAG is not enough.</td><td>Which of our orders depend on this closed port?</td></tr>
+<tr><td>5. Production</td><td>Scheduled jobs, PostgreSQL with pgvector, login, monitoring, LLM cost limits and Docker.</td><td>A service that several people can rely on.</td></tr>
+</table>
+<p>Prices and stocks are exact numbers, so they should be queried directly. RAG suits text such as past reports.</p>
+
+<h2>8. Running it</h2>
+<pre># Saved sample: no API key needed. Opens on http://127.0.0.1:8001
+uv run python demo.py --snapshot
+
+# Current news: needs DEEPSEEK_API in .env. Opens on http://127.0.0.1:8000
+uv run uvicorn main:app --port 8000
+
+# Tests
+uv run python -m unittest discover -s tests -t .</pre>
+</body></html>

@@ -14,7 +14,6 @@ def run_live(port, articles_per_feed):
     load_dotenv(Path(__file__).with_name(".env"))
     if not os.getenv("DEEPSEEK_API"):
         raise SystemExit("Set DEEPSEEK_API in .env before starting the live demo.")
-    os.environ["USE_MOCK_LLM"] = "false"
     os.environ.setdefault("DEEPSEEK_BASE_URL", "https://77.216.219.159/v1")
     os.environ.setdefault("DEEPSEEK_MODEL", "deepseek/v4.1-flash-fast")
 
@@ -43,6 +42,7 @@ def run_live(port, articles_per_feed):
         print("Topics:", dict(classify_articles()), flush=True)
         print(f"Generating signals with {os.environ['DEEPSEEK_MODEL']}...", flush=True)
         print("Signals created:", generate_signals(), flush=True)
+        app.state.run_pipeline = False
         uvicorn.run(app, host="127.0.0.1", port=port)
 
 
@@ -59,6 +59,7 @@ def run_snapshot(port, prepare):
     from main import app
 
     app.state.demo_snapshot = True
+    app.state.run_pipeline = False
     uvicorn.run(app, host="127.0.0.1", port=port)
 
 

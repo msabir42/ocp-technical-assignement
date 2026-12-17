@@ -10,8 +10,6 @@ base_url = (os.getenv("DEEPSEEK_BASE_URL") or "https://api.deepseek.com").rstrip
 
 
 def ask_json(prompt, data):
-    if os.getenv("USE_MOCK_LLM", "true").lower() != "false":
-        raise RuntimeError("DeepSeek is disabled. Run python mock_demo.py for testing.")
     if not api_key:
         raise RuntimeError("Set DEEPSEEK_API in the repository's .env file.")
 

@@ -1,5 +1,7 @@
+import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from threading import Thread
 
 from sqlalchemy import func, select
 from fastapi import FastAPI, HTTPException, Query
@@ -12,8 +14,18 @@ from db.crud import articles, sources
 from db.models import Article, Insight, Priority, SourceType, Topic
 from db.topics import seed_topics
 from sqlalchemy.orm import selectinload
+from pipeline import run_pipeline
 from services import ingest_articles
 from dashboard import setup_dashboard
+
+
+def startup_pipeline():
+    try:
+        run_pipeline(int(os.getenv("ARTICLES_PER_FEED") or 5))
+        print("Pipeline finished. Refresh the dashboard.", flush=True)
+    except Exception as error:
+        # A feed or API failure must not affect the running server.
+        print(f"Pipeline stopped: {error}", flush=True)
 
 
 @asynccontextmanager
@@ -21,10 +33,13 @@ async def lifespan(app: FastAPI):
     Base.metadata.create_all(engine)
     ensure_topic_columns(engine)
     seed_topics(engine)
+    if app.state.run_pipeline:
+        Thread(target=startup_pipeline, daemon=True).start()
     yield
 
 
 app = FastAPI(title="MarketSwell", lifespan=lifespan)
+app.state.run_pipeline = True
 
 
 class SourceResponse(BaseModel):
